@@ -187,28 +187,45 @@ class Stations:
                     "lon_ne": lon_tiles[x + 1],
                     "lon_sw": lon_tiles[x],
                 }
+                max_retries = 20
+                retries = 0
+                while True:
+                    try:
+                        # issue the API request
+                        output = client.Getpublicdata(region=region, filter=True)
+                        break
+                    except ApiResponseError as e:
+                        # Try to check if the download loop is stuck
+                        retries += 1
+                        if retries > max_retries:
+                            list_all_stations.to_csv(self.output_filename,
+                                                     mode='a',
+                                                     header=not station_file_exists)
+                            with open(self.CHECKPOINT_FILE, "w") as f:
+                                f.write(f"{x}\n")
+                                f.write(f"{y}\n")
+                                f.write(f"{self.shapefile_path}\n")
+                                f.write(f"{self.output_filename}")
+                            self.stop_sign = True
+                            return "The API is returning only errors for some reason, stopping the download."
 
-                try:
-                    # issue the API request
-                    output = client.Getpublicdata(region=region, filter=True)
-                except ApiResponseError as e:
-                    if "Service temporarily unavailable" in str(e):
-                        print("Service unavailable exception, sleeping for 10s.")
-                        sleep(10)
-                        continue
-                    elif "Request to the backend service timed out" in str(e):
-                        print("Request timed out, sleeping for 30s")
-                        sleep(30)
-                        continue
-                    elif "API limit exceeded" in str(e):
-                        # Should we implement some status message system to tell
-                        # the user if the program is sleeping?
-                        print("API limit exceeded. Going to sleep.")
-                        sleep(1000)
-                        continue
-                    elif "Access token expired" in str(e):
-                        print("Expired token, trying to refresh.")
-                        if token.expired:
+                        # Handle different errors accordingly.
+                        if "Service temporarily unavailable" in str(e):
+                            print("Service unavailable exception, sleeping for 15s.")
+                            sleep(15)
+                            continue
+                        elif "Request to the backend service timed out" in str(e):
+                            print("Request timed out, sleeping for 30s")
+                            sleep(30)
+                            continue
+                        elif "API limit exceeded" in str(e):
+                            # Should we implement some status message system to tell
+                            # the user if the program is sleeping?
+                            print("API limit exceeded. Going to sleep.")
+                            sleep(1000)
+                            continue
+                        elif "Access token expired" in str(e):
+                            print("Expired token, trying to refresh.")
                             token.refresh()
                             newtoken = OAuth2Token.from_file()
                             client.authentication.tokens = {
@@ -216,13 +233,31 @@ class Stations:
                                 'refresh_token': newtoken.refresh_token
                             }
                             sleep(5)
-                        continue
-                    else:
-                        print("Unknown ApiResponseError: ", e)
+                            continue
+                        else:
+                            print("Unknown ApiResponseError: ", e)
+                            print("Exception type/name: ", type(e).__name__)
+                            list_all_stations.to_csv(self.output_filename,
+                                                     mode='a',
+                                                     header=not station_file_exists)
+                            with open(self.CHECKPOINT_FILE, "w") as f:
+                                f.write(f"{x}\n")
+                                f.write(f"{y}\n")
+                                f.write(f"{self.shapefile_path}\n")
+                                f.write(f"{self.output_filename}")
+                            self.stop_sign = True
+                            return ('The execution ran into an unexpected exception,'
+                                    ' stopping the download.')
+
+                    except Exception as e:
+                        print("Unexpected exception caught: ", e)
+                        print("----")
                         print("Exception type/name: ", type(e).__name__)
+                        print("----")
                         list_all_stations.to_csv(self.output_filename,
                                                  mode='a',
                                                  header=not station_file_exists)
+
                         with open(self.CHECKPOINT_FILE, "w") as f:
                             f.write(f"{x}\n")
                             f.write(f"{y}\n")
@@ -231,24 +266,6 @@ class Stations:
                         self.stop_sign = True
                         return ('The execution ran into an unexpected exception,'
                                 ' stopping the download.')
-
-                except Exception as e:
-                    print("Unexpected exception caught: ", e)
-                    print("----")
-                    print("Exception type/name: ", type(e).__name__)
-                    print("----")
-                    list_all_stations.to_csv(self.output_filename,
-                                             mode='a',
-                                             header=not station_file_exists)
-
-                    with open(self.CHECKPOINT_FILE, "w") as f:
-                        f.write(f"{x}\n")
-                        f.write(f"{y}\n")
-                        f.write(f"{self.shapefile_path}\n")
-                        f.write(f"{self.output_filename}")
-                    self.stop_sign = True
-                    return ('The execution ran into an unexpected exception,'
-                            ' stopping the download.')
 
                 ### Acquiring the names and places of all stations available in the domain
                 stations = output.response["body"]
