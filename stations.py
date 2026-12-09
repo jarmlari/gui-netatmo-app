@@ -111,6 +111,17 @@ class Stations:
             print("New execution, creating checkpoint file.")
             self.previous_execution = False
 
+    def write_progress(self, x, y, list_all_stations):
+        station_file_exists = os.path.isfile(self.output_filename)
+        list_all_stations.to_csv(self.output_filename,
+                                 mode='a',
+                                 header=not station_file_exists)
+        with open(self.CHECKPOINT_FILE, "w") as f:
+            f.write(f"{x}\n")
+            f.write(f"{y}\n")
+            f.write(f"{self.shapefile_path}\n")
+            f.write(f"{self.output_filename}")
+
     def fetch_stations(self):
         from netatmo_auth_app import OAuth2Token
         token = OAuth2Token.from_file()
@@ -156,16 +167,9 @@ class Stations:
             for y in range(starty, len(lat_tiles) - 1):
                 if self.stop_sign:
                     print("Stop sign received. Stopping.")
-                    # Write checkpoint and quit.
-                    list_all_stations.to_csv(self.output_filename,
-                                             mode='a',
-                                             header=not station_file_exists)
-                    with open(self.CHECKPOINT_FILE, "w") as f:
-                        f.write(f"{x}\n")
-                        f.write(f"{y}\n")
-                        f.write(f"{self.shapefile_path}\n")
-                        f.write(f"{self.output_filename}")
+                    self.write_progress(x, y, list_all_stations)
                     return 'Dowloading stopped.'
+
                 starty = 0
                 ### Create a georeferenced polygon of the tile.
                 poly = Polygon(
@@ -198,14 +202,7 @@ class Stations:
                         # Try to check if the download loop is stuck
                         retries += 1
                         if retries > max_retries:
-                            list_all_stations.to_csv(self.output_filename,
-                                                     mode='a',
-                                                     header=not station_file_exists)
-                            with open(self.CHECKPOINT_FILE, "w") as f:
-                                f.write(f"{x}\n")
-                                f.write(f"{y}\n")
-                                f.write(f"{self.shapefile_path}\n")
-                                f.write(f"{self.output_filename}")
+                            self.write_progress(x, y, list_all_stations)
                             self.stop_sign = True
                             return "The API is returning only errors for some reason, stopping the download."
 
@@ -237,14 +234,7 @@ class Stations:
                         else:
                             print("Unknown ApiResponseError: ", e)
                             print("Exception type/name: ", type(e).__name__)
-                            list_all_stations.to_csv(self.output_filename,
-                                                     mode='a',
-                                                     header=not station_file_exists)
-                            with open(self.CHECKPOINT_FILE, "w") as f:
-                                f.write(f"{x}\n")
-                                f.write(f"{y}\n")
-                                f.write(f"{self.shapefile_path}\n")
-                                f.write(f"{self.output_filename}")
+                            self.write_progress(x, y, list_all_stations)
                             self.stop_sign = True
                             return ('The execution ran into an unexpected exception,'
                                     ' stopping the download.')
@@ -254,15 +244,7 @@ class Stations:
                         print("----")
                         print("Exception type/name: ", type(e).__name__)
                         print("----")
-                        list_all_stations.to_csv(self.output_filename,
-                                                 mode='a',
-                                                 header=not station_file_exists)
-
-                        with open(self.CHECKPOINT_FILE, "w") as f:
-                            f.write(f"{x}\n")
-                            f.write(f"{y}\n")
-                            f.write(f"{self.shapefile_path}\n")
-                            f.write(f"{self.output_filename}")
+                        self.write_progress(x, y, list_all_stations)
                         self.stop_sign = True
                         return ('The execution ran into an unexpected exception,'
                                 ' stopping the download.')
