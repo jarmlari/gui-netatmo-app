@@ -81,13 +81,10 @@ class Temperatures:
             self.output_folder = None
             self.previous_execution = False
 
-    def add_date_range(self, start, end, freq):
-        print(f"start: {start}")
-        print(f"end: {end}")
-        print(f"freq: {freq}")
+    def add_date_range(self, start, end):
+        freq = "1h"
         self.date_input = f"{start}_{end}_{freq}"
-        self.date_range = pd.date_range(start=start, end=end, freq=freq)
-        print(f"Date range saved: {self.date_range}")
+        self.date_range = pd.date_range(start=start, end=end, freq="1h")
 
     def create_output_folder(self):
         if not os.path.exists("output/temperatures/"):

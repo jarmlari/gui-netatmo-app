@@ -335,16 +335,7 @@ class MyGUI:
             self.temp_end_entry.insert(0, "12-31-2023")
             self.temp_end_entry.grid(row=3, column=1, padx=10, rowspan=2, sticky="w",
                                 pady=(10, 0))
-            ctk.CTkLabel(date_frame, text="Frequency").grid(row=5, column=0,
-                                                            sticky="w", padx=10,
-                                                            pady=(10, 0))
-            self.temp_freq_var = tk.StringVar(value="1h")
-            freq_options = ["1h", "30min", "15min", "1D", "1W", "1ME"]
-            self.freq_menu = ttk.Combobox(date_frame,
-                                          textvariable=self.temp_freq_var,
-                                          values=freq_options,
-                                          width=10)
-            self.freq_menu.grid(row=5, column=1, sticky="w", padx=10, pady=(10, 0))
+
             ctk.CTkButton(date_frame,
                           text="Add date range",
                           command=self.add_date_range,
@@ -500,7 +491,7 @@ class MyGUI:
             messagebox.showerror("Invalid range", "Start date must be before end date.")
             return
 
-        self.temperatures.add_date_range(start, end, self.temp_freq_var.get())
+        self.temperatures.add_date_range(start, end)
 
     def stations_reset_button(self, frame):
         self.stations.destroy_output_file()
