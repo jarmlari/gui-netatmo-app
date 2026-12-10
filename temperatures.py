@@ -34,6 +34,7 @@ class Temperatures:
             self.status_callback(message)
 
     def check_for_previous_execution(self):
+        print("Temperatures checking for previous execution and initializing variables!")
         exists = os.path.exists(self.CHECKPOINT_FILE)
         if exists:
             print("Checkpoint already exists.")
@@ -165,8 +166,7 @@ class Temperatures:
         client = patatmo.api.client.NetatmoClient()
         client.authentication.tokens = {'access_token': token.access_token,
                                         'refresh_token': token.refresh_token}
-        epoch = datetime.datetime.fromtimestamp(0).replace(
-            tzinfo=datetime.timezone.utc)
+        epoch = datetime.datetime.fromtimestamp(0, tz=datetime.timezone.utc)
 
         def unix_time_millis(dt):
             return (dt - epoch).total_seconds()
@@ -192,6 +192,8 @@ class Temperatures:
         Months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
         '''
 
+        print(f"years: {years}")
+        print(f"months: {months}")
 
         # Read from the checkpoint file where the last execution stopped (year, month, y and x).
         f = open(self.CHECKPOINT_FILE)
@@ -308,8 +310,13 @@ class Temperatures:
                             # Bad json for some reason.
                             except json.JSONDecodeError as e:
                                 print(f"Empty/bad response: {e}")
+                                sleep(20)
+                                errorcount += 1
+                                if errorcount == 20:
+                                    self.write_progress(yr, mon, dfNetatmo, y, x)
+                                    return "Stopped download because of consecutive bad responses from the API."
 
-                            # API limit reached.
+                            # API errors.
                             except patatmo.api.errors.ApiResponseError as e:
                                 print(repr(e))
                                 if "API limit exceeded" in str(e):
@@ -337,6 +344,9 @@ class Temperatures:
                                 elif "Invalid access token" in str(e):
                                     print("Invalid access token error caught.")
                                     continue
+                                elif "Service temporarily unavailable" in str(e):
+                                    sleep(20)
+                                    continue
                                 else:
                                     break
 
@@ -356,4 +366,5 @@ class Temperatures:
                     month_file_exists = os.path.isfile(self.output_folder + filename)
                     dfNetatmo.to_csv(self.output_folder + filename, mode="a", header=not month_file_exists)
 
+        self.reset_checkpoint()
         return "Download complete."
